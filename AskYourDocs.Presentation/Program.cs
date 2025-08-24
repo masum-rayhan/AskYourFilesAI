@@ -22,6 +22,7 @@ builder.Services.AddSingleton<ITextChunker, TextChunker>();
 builder.Services.AddScoped<IIngestService, IngestService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<IESService, ESService>();
 
 builder.Services.AddCors(p => p.AddDefaultPolicy(pol => pol.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
