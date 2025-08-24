@@ -1,0 +1,6 @@
+@AskYourDocs.Presentation_HostAddress = http://localhost:5190
+
+GET {{AskYourDocs.Presentation_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

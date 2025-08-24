@@ -1,0 +1,1 @@
+The Internet began as ARPANET in the late 1960s, developed by the U.S. Department of Defense. It evolved into a global system of interconnected networks using TCP/IP. The World Wide Web, invented by Tim Berners-Lee in 1989, made the internet accessible to the public.

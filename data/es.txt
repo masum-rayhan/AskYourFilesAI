@@ -1,0 +1,1 @@
+﻿Elasticsearch is a powerful search and analytics engine. It supports BM25 for keyword search and dense_vector for semantic search via KNN/HNSW.

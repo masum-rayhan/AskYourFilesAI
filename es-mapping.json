@@ -1,0 +1,30 @@
+﻿{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "normalizer": {
+        "lowercase_normalizer": { "type": "custom", "filter": ["lowercase"] }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "text":   { "type": "text" },
+      "title":  {
+        "type": "text",
+        "fields": { "raw": { "type": "keyword", "normalizer": "lowercase_normalizer" } }
+      },
+      "doc_id":     { "type": "keyword" },
+      "chunk_id":   { "type": "integer" },
+      "keywords":   { "type": "keyword" },
+      "created_at": { "type": "date" },
+      "embedding": {
+        "type": "dense_vector",
+        "dims": 768,
+        "index": true,
+        "similarity": "cosine"
+      }
+    }
+  }
+}
