@@ -13,9 +13,8 @@ public class ChatService : IChatService
     private readonly ElasticsearchSettings _es;
     private readonly OllamaSettings _ol;
 
-    // Tuned for better relevance
-    private const double ScoreThreshold = 8.0;     // Increased from 2.0
-    private const int NumCandidates = 200;         // Increased from 100
+    private const double ScoreThreshold = 8.0;  
+    private const int NumCandidates = 200;   
 
     public ChatService(IHttpClientFactory factory, IOptions<ElasticsearchSettings> es, IOptions<OllamaSettings> ol)
     {
@@ -29,7 +28,6 @@ public class ChatService : IChatService
         var es = _factory.CreateClient("es");
         var ol = _factory.CreateClient("ollama");
 
-        // Embed the question
         var embReq = new { model = _ol.EmbedModel, prompt = question };
         var embRes = await ol.PostAsync("/api/embeddings",
             new StringContent(JsonSerializer.Serialize(embReq), Encoding.UTF8, "application/json"));
@@ -44,8 +42,8 @@ public class ChatService : IChatService
 
         var searchBody = new
         {
-            size = topK * 3, // Get extra for filtering
-            min_score = 7.0, // Higher threshold for chat context (increased from 3.0)
+            size = topK * 3,
+            min_score = 7.0, 
             query = new
             {
                 @bool = new
@@ -58,7 +56,7 @@ public class ChatService : IChatService
                                     fields = new[] { "text^2", "title^3" },
                                     type = "best_fields",
                                     tie_breaker = 0.3,
-                                    boost = 2.0 // Add boost to keyword matching
+                                    boost = 2.0 
                                 }
                             }
                     },
@@ -71,7 +69,7 @@ public class ChatService : IChatService
                                     query_vector = vector,
                                     k = topK * 2,
                                     num_candidates = NumCandidates,
-                                    boost = 0.5 // Reduce vector search weight
+                                    boost = 0.5
                                 }
                             }
                     }
@@ -90,7 +88,6 @@ public class ChatService : IChatService
             .EnumerateArray()
             .ToList();
 
-        // Deduplicate and take only high-scoring results
         var uniqueHits = rawHits
             .GroupBy(h => {
                 var src = h.GetProperty("_source");
@@ -111,7 +108,6 @@ public class ChatService : IChatService
             };
         }
 
-        // Build context from unique, high-scoring hits
         var contextItems = uniqueHits
             .Select((h, idx) => {
                 var src = h.GetProperty("_source");
@@ -123,20 +119,17 @@ public class ChatService : IChatService
             })
             .ToList();
 
-        // Additional relevance filtering
         var relevantContextItems = contextItems
             .Where(c => IsRelevantToQuestion(c.text, question))
             .ToList();
 
-        // If no relevant items after filtering, use top scored items anyway
         if (!relevantContextItems.Any() && contextItems.Any())
         {
-            relevantContextItems = contextItems.Take(2).ToList(); // Take top 2 by score
+            relevantContextItems = contextItems.Take(2).ToList(); 
         }
 
         var contexts = relevantContextItems.Select(c => c.text).ToList();
 
-        // Generate answer with context
         var chatReq = new
         {
             model = _ol.ChatModel,
@@ -148,7 +141,7 @@ public class ChatService : IChatService
             stream = false,
             options = new
             {
-                temperature = 0.1, // Lower temperature for more focused answers
+                temperature = 0.1, 
                 top_p = 0.9
             }
         };
@@ -161,7 +154,6 @@ public class ChatService : IChatService
         using var j3 = await JsonDocument.ParseAsync(s3);
         var answer = j3.RootElement.TryGetProperty("response", out var resp) ? resp.GetString() ?? "" : "";
 
-        // Only include citations that are actually relevant (high score and content relevance)
         var citations = contextItems
             .Where(c => c.score > ScoreThreshold && IsRelevantToQuestion(c.text, question))
             .Select(c => new ChatResponseDto.Citation
@@ -182,7 +174,6 @@ public class ChatService : IChatService
 
     private bool IsRelevantToQuestion(string documentText, string question)
     {
-        // Extract meaningful keywords from question (skip common words)
         var stopWords = new HashSet<string> { "the", "is", "at", "which", "on", "a", "an", "and", "or", "but", "in", "with", "to", "for", "of", "as", "by", "that", "this", "it", "from", "be", "are", "was", "were", "been" };
 
         var questionKeywords = question.ToLower()
@@ -196,22 +187,14 @@ public class ChatService : IChatService
             .Where(w => w.Length > 2)
             .ToList();
 
-        // Count keyword matches
         var exactMatches = docWords.Count(w => questionKeywords.Contains(w));
 
-        // Also check for partial matches (e.g., "protocol" matches "protocols")
         var partialMatches = questionKeywords.Count(keyword =>
             docWords.Any(docWord => docWord.Contains(keyword) || keyword.Contains(docWord)));
 
-        // Check for key domain-specific terms
         var domainTerms = new[] { "tcp", "ip", "tcp/ip", "protocol", "internet", "network", "arpanet" };
         var hasDomainTerm = domainTerms.Any(term => docLower.Contains(term)) &&
                            domainTerms.Any(term => question.ToLower().Contains(term));
-
-        // Document is relevant if:
-        // 1. Has at least 2 exact keyword matches, OR
-        // 2. Has at least 3 partial matches, OR
-        // 3. Contains domain-specific terms that also appear in the question
         return exactMatches >= 2 || partialMatches >= 3 || (hasDomainTerm && (exactMatches >= 1 || partialMatches >= 2));
     }
 }

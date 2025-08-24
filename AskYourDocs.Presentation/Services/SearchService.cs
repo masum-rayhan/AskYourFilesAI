@@ -22,7 +22,6 @@ public class SearchService(
     {
         var es = _factory.CreateClient("es");
 
-        // Very simple query that should definitely match AI content
         var body = new
         {
             from,
@@ -33,7 +32,6 @@ public class SearchService(
                 {
                     should = new object[]
                     {
-                    // Simple match query for all terms
                     new
                     {
                         match = new
@@ -41,11 +39,10 @@ public class SearchService(
                             text = new
                             {
                                 query = q,
-                                @operator = "or" // Match ANY of the terms
+                                @operator = "or" 
                             }
                         }
                     },
-                    // Also search in title
                     new
                     {
                         match = new
@@ -80,7 +77,6 @@ public class SearchService(
             new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
         var json = await res.Content.ReadAsStringAsync();
 
-        // Log the raw response to see what Elasticsearch is returning
         _logger.LogInformation($"Raw ES response for query '{q}': {json}");
 
         return await FilterAndDeduplicateResults(json, size, q);
@@ -308,81 +304,6 @@ public class SearchService(
             WriteIndented = true
         });
     }
-
-    //private async Task<string> FilterAndDeduplicateResults(string json, int size, string originalQuery)
-    //{
-    //    using var resultStream = new MemoryStream(Encoding.UTF8.GetBytes(json));
-    //    using var resultDoc = await JsonDocument.ParseAsync(resultStream);
-
-    //    var hits = resultDoc.RootElement
-    //        .GetProperty("hits")
-    //        .GetProperty("hits")
-    //        .EnumerateArray()
-    //        .ToList();
-
-    //    _logger.LogDebug($"Initial hits count: {hits.Count} for query: '{originalQuery}'");
-
-    //    var deduped = hits
-    //        .GroupBy(h =>
-    //        {
-    //            var src = h.GetProperty("_source");
-    //            return $"{src.GetProperty("doc_id").GetString()}_{src.GetProperty("chunk_id").GetInt32()}";
-    //        })
-    //        .Select(g => g.OrderByDescending(h => h.GetProperty("_score").GetSingle()).First())
-    //        .ToList();
-
-    //    _logger.LogDebug($"After deduplication: {deduped.Count} hits");
-
-    //    var filtered = deduped.Where(hit =>
-    //    {
-    //        var score = hit.GetProperty("_score").GetSingle();
-    //        var source = hit.GetProperty("_source");
-    //        var text = source.GetProperty("text").GetString() ?? "";
-    //        var title = source.GetProperty("title").GetString() ?? "";
-    //        var docId = source.GetProperty("doc_id").GetString() ?? "";
-
-    //        if (score > 15.0)
-    //        {
-    //            _logger.LogDebug($"Keeping high-score doc: {docId} (score: {score})");
-    //            return true;
-    //        }
-
-    //        var relevanceScore = CalculateRelevanceScore(text, title, originalQuery);
-    //        var isRelevant = relevanceScore > 0.5;
-
-    //        _logger.LogDebug($"Doc: {docId}, Score: {score}, Relevance: {relevanceScore:F2}, Keep: {isRelevant}");
-
-    //        return isRelevant;
-    //    })
-    //    .OrderByDescending(h => h.GetProperty("_score").GetSingle())
-    //    .Take(size)
-    //    .ToList();
-
-    //    _logger.LogInformation($"Final filtered results: {filtered.Count} out of {hits.Count} initial hits");
-
-    //    var filteredResponse = new
-    //    {
-    //        took = resultDoc.RootElement.GetProperty("took").GetInt32(),
-    //        timed_out = resultDoc.RootElement.GetProperty("timed_out").GetBoolean(),
-    //        _shards = resultDoc.RootElement.GetProperty("_shards"),
-    //        hits = new
-    //        {
-    //            total = new
-    //            {
-    //                value = filtered.Count,
-    //                relation = "eq"
-    //            },
-    //            max_score = filtered.Any() ? filtered.Max(h => h.GetProperty("_score").GetSingle()) : 0,
-    //            hits = filtered
-    //        }
-    //    };
-
-    //    return JsonSerializer.Serialize(filteredResponse, new JsonSerializerOptions
-    //    {
-    //        WriteIndented = true
-    //    });
-    //}
-
     private double CalculateRelevanceScore(string documentText, string title, string query)
     {
         var stopWords = new HashSet<string>
